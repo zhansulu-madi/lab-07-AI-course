@@ -1,48 +1,16 @@
 # DECOMPOSITION — the task in named parts, before any code
-<!-- STUDENT: replace -->
-
-Replace this whole template with your own text. Delete the line above (the `STUDENT: replace`
-marker) once you have, and delete these instructions and the guiding questions too. Keep the
-numbered headings. Which dimension each section is graded against is in the README.
-
-**Commit this file to your fork before you touch the notebook.** The commit order is part of the
-evidence: this document is meant to be written *before* any code, from the task as the README states it.
-(The GitHub web editor is enough: open this file in your fork, edit, commit.)
-
-**The task you are decomposing:** *Given the shop, obtain an ordering policy by each of three routes
-(order-up-to sweep, value iteration, Q-learning), score all three by one rule, see what changes when one
-condition of the shop changes, and recommend one route in writing.*
-
-The guiding questions are prompts, not a form. Write in your own words; a table is fine where it is clearer.
 
 ## 1. The subproblems
 
-(Dimension: Subproblem Identification and Boundaries.)
-
-- Break the task into named subproblems. For each: what does it do, in one or two sentences?
-- Do any two overlap? Is anything the task needs not covered by any of them? How would a reader
-  check that your set is complete, and that no part appears twice?
-- Is there a smaller set that still covers everything? If you kept two subproblems apart, why?
+I divided the task into the following parts: The first is the store's environment, which simulates daily inventory: morning stock on the shelf, the number of orders, random customer demand, and daily profit, which includes a fixed delivery fee. Further, these are ways to determine the order policy: checking for compliance with all requirements, which simulates various target storage levels, value iteration, which finds the best policy based on transition probabilities, and Q-learning, which takes into account simulated days without knowing the probabilities. And the last one is the evaluation and comparison section, which evaluates each policy found according to the same formula and conducts experiments, for example, when adding a delivery fee or changing the number of days.
+Nothing counts twice, because the policy search is completely separate from the evaluation, and all these parts should cover everything. I could group them all into one block, but if you keep them separate, then all three methods will be evaluated according to the same rule.
 
 ## 2. Inputs, outputs and data flow
 
-(Dimension: Specification of Inputs, Outputs and Data Flow.)
-
-- For each subproblem: what goes in and what comes out, with names and types (and shapes, where
-  there are arrays)?
-- How does data flow between the subproblems? Say which output feeds which input, in an order
-  someone could follow. A small diagram or numbered list is fine.
-- Could someone implement one subproblem from your description alone, without seeing the others? What
-  does each one do when its input is wrong or its result is not usable (for example, when it does not
-  converge, or when a route returns a policy that is not allowed)?
+It is worth starting by setting up a store that takes into account prices, the probability of demand, the cost of delivery and the discount coefficient (0.95) and gives two things: a daily store simulator and three fixed-size numeric arrays: the probability of transitions P (11×11×11 floating point), the expected reward R (11×11 floating point). and a mask (11x11 logical values) that shows which orders are placed on a shelf of 10 units. After that, the iteration of the values uses P, R, and mask to find the optimal values of V (11 floating-point values), a table of Q (11×11 floating-point values), and the exact best policy (11 integers, one order for each stock level). At this time, sweep and Q-learning do not see P or R, because they simply run simulated days using a random initial value and output their own policy of 11 integers along with step and backup has a value.
+After that, all three policies are entered into the evaluation program along with P and R in order to obtain their accurate assessment and optimal evaluation. After that, the participant repeats this for 10 seeds, with different shipping costs and different daily budgets, and saves the numbers in the results.json file. Since each part requires fixed forms such as (11) and (11, 111), each function can be created and tested independently, without using the rest of the code. If the order does not fit on the shelf, mask blocks it with -np.inf, and if the iteration of values does not fit within the iteration limit, it stops with an error rather than running indefinitely.
 
 ## 3. Constraints, assumptions and the reason for the split
 
-(Dimension: Constraints, Assumptions and Justification of the Split.)
-
-- Which constraints bear on which subproblem (what it may use, what it may not, what it must hold the
-  same as the others)?
-- Which assumptions are you making, and for which subproblem does each matter?
-- Why this split and not another? Name **one specific alternative split you considered and rejected**,
-  and say why you rejected it.
-- Which single assumption would hurt your approach most if it were wrong?
+Iteration of values can use the full transition table of P, while sweep and Q-learning cannot see P and learn only on simulated days. All three routes should use the same discount factor (0.95), storage limit (10), initial stock (5) and 10 random inputs, and Q-learning should reduce the alpha step size during visits so that high demand does not lead to surges around.
+Three main assumptions: the Markov property remains valid (morning stocks provide everything you need, with instant delivery and steady demand), the reduction of training for 100-day series is just a calendar reduction, not a store closure (thus, Q-learning is still designed for the 100th day) and We have a fast simulator designed to run for up to 100,000 days. Instead, you can divide the project into experimental groups - write separate scenarios for a zero-fee store, a paid-for-delivery store, and testing with a daily budget. But I had to abandon this, as it would lead to three copies of the same RL code and would complicate testing. If one of the assumptions turns out to be incorrect, then the Markov property will suffer the most: if deliveries take two days or customers stop returning after stocks run out, the stocks on the shelves alone will not be enough, and the policy of each method will fail.
